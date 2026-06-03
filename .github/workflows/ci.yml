@@ -1,0 +1,198 @@
+# Pull-request CI for dosipas-codec.
+#
+# Four parallel jobs:
+#   host        — Ubuntu, host C tests + Maven conformance harness.
+#   android-aar — Ubuntu, NDK + multi-ABI AAR build + JVM unit tests + AAR verify.
+#   ios-pod     — macOS, CocoaPods lint + SwiftPM build/test.
+#   lint        — Ubuntu, required-files + markdownlint + secret scan.
+#
+# Publishing is out of scope; that's a separate workflow in Phase 8.
+#
+# Action SHAs pinned to commits (no floating @v* tags) for supply-chain safety.
+# Resolution date: 2026-06-03. Bump quarterly via a tracked PR.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host C + Maven conformance
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd  # v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9  # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install build deps
+        run: sudo apt-get update && sudo apt-get install -y build-essential
+
+      - name: Cache Maven local repo
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('conformance/pom.xml') }}
+          restore-keys: maven-
+
+      - name: Run host + conformance (make ci)
+        run: make ci
+
+      - name: Golden fixtures unchanged
+        run: git diff --exit-code conformance/golden/
+
+  android-aar:
+    name: Android multi-ABI AAR
+    runs-on: ubuntu-22.04
+    env:
+      NDK_VERSION: 27.1.12297006
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd  # v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9  # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: gradle-
+
+      - name: Cache NDK ${{ env.NDK_VERSION }}
+        id: cache-ndk
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4
+        with:
+          path: ${{ env.ANDROID_SDK_ROOT }}/ndk/${{ env.NDK_VERSION }}
+          key: ndk-${{ runner.os }}-${{ env.NDK_VERSION }}
+
+      - name: Install NDK ${{ env.NDK_VERSION }}
+        if: steps.cache-ndk.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}"
+
+      - name: Build release AAR + run JVM unit tests
+        run: ./gradlew :android:assembleRelease :android:testReleaseUnitTest --stacktrace --no-daemon
+
+      - name: Verify 4 ABIs in AAR
+        run: |
+          AAR=android/build/outputs/aar/android-release.aar
+          ABI_COUNT=$(unzip -l "$AAR" \
+              | grep -cE 'jni/(arm64-v8a|armeabi-v7a|x86|x86_64)/libuicasn1\.so')
+          if [ "$ABI_COUNT" -ne 4 ]; then
+            echo "Expected 4 ABIs in AAR, found $ABI_COUNT"
+            unzip -l "$AAR"
+            exit 1
+          fi
+
+      - name: Verify exactly 2 JNI exports on arm64
+        run: |
+          AAR=android/build/outputs/aar/android-release.aar
+          NM=$(find "$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt" \
+                    -name llvm-nm -type f | head -1)
+          unzip -p "$AAR" jni/arm64-v8a/libuicasn1.so > /tmp/lib.so
+          COUNT=$("$NM" -D --defined-only /tmp/lib.so \
+              | grep -c 'Java_io_github_tydung26_dosipas_UicL2FrameBuilder_native')
+          [ "$COUNT" = "2" ] || { echo "Expected 2 JNI exports, got $COUNT"; exit 1; }
+
+      - name: Upload AAR artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: dosipas-codec-aar
+          path: android/build/outputs/aar/android-release.aar
+          retention-days: 7
+
+  ios-pod:
+    name: iOS — CocoaPods + SwiftPM
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd  # v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@afeafc3d1ab54a631816aba4c914a0081c12ff2f  # v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: false
+
+      - name: Install CocoaPods
+        run: gem install cocoapods --no-document
+
+      - name: Verify SPM public-header copy in sync
+        run: |
+          diff bridge/uic-bridge.h bridge/include/uic-bridge.h
+          echo "bridge/include/uic-bridge.h matches canonical header"
+
+      - name: Verify PrivacyInfo.xcprivacy
+        run: plutil -lint ios/PrivacyInfo.xcprivacy
+
+      - name: Pod lib lint
+        run: pod lib lint DosipasCodec.podspec --allow-warnings --skip-import-validation --quick
+
+      - name: SwiftPM build (release)
+        run: swift build -c release
+
+      - name: SwiftPM test
+        run: swift test
+
+  lint:
+    name: Repository lint + secrets
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd  # v5
+        with:
+          fetch-depth: 0  # gitleaks needs history
+
+      - name: Required OSS files present
+        run: |
+          missing=0
+          for f in README.md LICENSE NOTICE CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md CHANGELOG.md CODEOWNERS; do
+            if [ ! -f "$f" ]; then
+              echo "Missing required OSS file: $f"
+              missing=1
+            fi
+          done
+          [ "$missing" = "0" ]
+
+      - name: No legacy namespaces leaked
+        run: |
+          # `:!plans/` etc. excluded; in CI the plans/ + docs/ + .claude/ dirs
+          # are gitignored anyway, so this guards the published tree only.
+          if git grep -in 'sk\.asseco\|Java_sk_asseco\|ace-ml36' \
+              -- ':!plans/' ':!docs/' ':!VENDORED.md'; then
+            echo "Legacy namespace or monorepo reference found in shipped tree"
+            exit 1
+          fi
+
+      - name: Markdownlint
+        uses: DavidAnson/markdownlint-cli2-action@ded1f9488f68a970bc66ea5619e13e9b52e601cd  # v23.2.0
+        with:
+          globs: '**/*.md'
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

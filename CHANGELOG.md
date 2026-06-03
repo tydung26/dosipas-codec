@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Host C round-trip + conformance tests (`host-tests/`).
 - Maven-driven conformance harness (`conformance/`) comparing C output byte-equal to the Java reference encoder.
 - OSS scaffolding: `LICENSE` (Apache-2.0), `NOTICE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md`, `CODEOWNERS`, issue + PR templates, Dependabot config.
+- GitHub Actions CI workflow covering host conformance, Android multi-ABI AAR build + JVM unit tests, iOS pod lint + SwiftPM test, and repository-level lint (required OSS files, markdownlint, gitleaks secret scan). All action references pinned to commit SHAs.
 
 ## [1.0.0] - YYYY-MM-DD
 

@@ -23,7 +23,7 @@ repository:
    suggested fix or mitigation.
 
 If private vulnerability reporting is unavailable, contact the maintainer
-at **tydung26@users.noreply.github.com** with the subject line
+at **`tydung26@users.noreply.github.com`** with the subject line
 `[SECURITY] dosipas-codec`.
 
 > _Note: this contact address is GitHub-routed during project bootstrap.

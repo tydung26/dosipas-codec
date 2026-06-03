@@ -64,7 +64,7 @@ pod 'DosipasCodec', '~> 1.0'
 
 In Xcode → File → Add Packages…, enter:
 
-```
+```text
 https://github.com/tydung26/dosipas-codec
 ```
 

@@ -24,7 +24,7 @@ spaces.
 Instances of abusive, harassing, or otherwise unacceptable behavior may
 be reported to the maintainer at:
 
-**tydung26@users.noreply.github.com**
+**`tydung26@users.noreply.github.com`**
 
 > _Note: this is a GitHub-routed address used during project bootstrap.
 > A direct contact address may be substituted before the v1.0.0 release._
