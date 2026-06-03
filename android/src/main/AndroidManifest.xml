@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AGP 8 reads the namespace from build.gradle.kts.
+     No permissions, no <application/> — pure-compute library. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"/>

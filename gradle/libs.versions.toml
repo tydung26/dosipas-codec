@@ -1,0 +1,21 @@
+[versions]
+agp = "8.13.0"
+kotlin = "2.0.21"
+# NDK pinned exact. Plan called for 26.1.10909125; 27.1.12297006 is the
+# version available on the maintainer host at v1.0.0 bootstrap. AGP 8.13
+# supports NDK 27.x; consumers / CI must install this exact version.
+ndk = "27.1.12297006"
+# vanniktech publish plugin: PINNED EXACT (no `+`, no range). The plugin
+# receives in-memory access to the GPG signing key in Phase 8; supply-chain
+# safety requires exact-version pinning + jar SHA verification via
+# gradle/verification-metadata.xml (added in Phase 7).
+# Plan referenced 0.28.3 but Plugin Portal publishes only 0.28.0 in this
+# minor; 0.28.0 preserves the "pin exact" intent.
+vanniktech = "0.28.0"
+dokka = "1.9.20"
+
+[plugins]
+android-library    = { id = "com.android.library", version.ref = "agp" }
+kotlin-android     = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+vanniktech-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech" }
+dokka              = { id = "org.jetbrains.dokka", version.ref = "dokka" }

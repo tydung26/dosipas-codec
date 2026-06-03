@@ -26,24 +26,33 @@ class UicL2FrameBuilder private constructor(
             System.loadLibrary("uicasn1")
         }
 
-        /** FDC1 `appId` placeholder used by the current wrapper. v1.0.0 exposes
-         *  this as a constructor parameter so consumers supply their own value. */
-        private const val FDC1_APP_ID = "DOSI"
-
+        /**
+         * Decodes the caller-supplied U2 envelope, attaches a fresh FDC1 inner
+         * payload (timestamp + app-id), and returns a builder carrying the
+         * UPER-encoded `level2DataToSign` bytes the signer must sign externally.
+         *
+         * @param staticBytes UPER bytes of a `DynamicFrame` with the L2 slot empty.
+         * @param appId 4-character IA5 application identifier (FDC1 `appId`).
+         * @param date Reference clock used to derive UTC day-of-year + second-of-day.
+         *             Defaults to `Date()`.
+         */
+        @JvmStatic
+        @JvmOverloads
         fun prepare(
             staticBytes: ByteArray,
-            signerInfo: SignerMetadata,
+            appId: String,
             date: Date = Date(),
         ): UicL2FrameBuilder {
             require(staticBytes.isNotEmpty()) { "empty static frame" }
+            require(appId.isNotEmpty()) { "empty appId" }
             val (day, secondOfDay) = utcDayAndSecond(date)
             val l2ToSign = nativeBuildLevel2ToSign(
-                staticBytes, FDC1_APP_ID, day, secondOfDay,
+                staticBytes, appId, day, secondOfDay,
             )
             return UicL2FrameBuilder(
                 level2DataToSign = l2ToSign,
                 staticBytes = staticBytes,
-                appId = FDC1_APP_ID,
+                appId = appId,
                 day = day,
                 secondOfDay = secondOfDay,
             )
