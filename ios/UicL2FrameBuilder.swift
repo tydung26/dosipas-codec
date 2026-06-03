@@ -1,131 +1,152 @@
+#if SWIFT_PACKAGE
+import CDosipasBridge
+#endif
 import Foundation
 
 /// UIC IRS 90918-9 conformant DOSIPAS Level-2 frame builder.
 ///
-/// Single-statement call site in `TicketSigningModule`: `prepare(...)` returns
-/// `level2DataToSign`; caller signs that with `KeychainSigner`; `finalize(sig)`
-/// returns the wire bytes.
+/// Mirrors the Kotlin/JNI shape: build the L2 payload bytes the consumer
+/// must sign externally (`prepare`), then embed the externally-produced
+/// signature back into the static frame (`finalize`). Bit-equal output to
+/// the Android wrapper via the shared C bridge in `bridge/`.
 ///
-/// All wire-format work is delegated to `uic-bridge.{c,h}` (asn1c-generated
-/// codec, common with Android). This file only marshals Swift types to the
-/// stateless C surface; it never touches the codec structs directly.
-final class UicL2FrameBuilder {
-    let level2DataToSign: Data
-    private let staticBytes: Data
-    private let signerInfo: SignerMetadata
-    private let day: Int32
-    private let secondOfDay: Int32
+/// All wire-format work happens in `uic-bridge.{c,h}`. This struct only
+/// marshals Swift types onto the stateless C surface.
+public struct UicL2FrameBuilder {
 
-    private init(
-        staticBytes: Data,
-        signerInfo: SignerMetadata,
-        day: Int32,
-        secondOfDay: Int32,
-        level2DataToSign: Data
-    ) {
-        self.staticBytes = staticBytes
-        self.signerInfo = signerInfo
-        self.day = day
-        self.secondOfDay = secondOfDay
-        self.level2DataToSign = level2DataToSign
-    }
+    /// UPER-encoded `Level2DataType` bytes the caller must sign externally
+    /// (e.g. via `SecKeyCreateSignature` against a P-256 key). The signature
+    /// bytes are then passed to ``finalize(signature:)``.
+    public let level2DataToSign: Data
+
+    private let staticBytes: Data
+    private let appId: String
+    private let day: Int
+    private let secondOfDay: Int
 
     /// Decodes the caller-supplied U2 envelope, attaches a fresh FDC1 inner
-    /// payload (timestamp + app-id), and returns the UPER-encoded
-    /// `Level2DataType` bytes the signer must sign.
-    static func prepare(
+    /// payload (timestamp + app-id), and returns a builder carrying the
+    /// `level2DataToSign` bytes the signer must sign.
+    ///
+    /// - Parameters:
+    ///   - staticBytes: UPER bytes of a `DynamicFrame` with the L2 slot empty.
+    ///   - appId: 4-character IA5 application identifier (FDC1 `appId`).
+    ///   - date: Reference clock; used to derive UTC day-of-year + second-of-day.
+    ///           Defaults to `Date()`.
+    public static func prepare(
         staticBytes: Data,
-        signerInfo: SignerMetadata,
+        appId: String,
         date: Date = Date()
     ) throws -> UicL2FrameBuilder {
         guard !staticBytes.isEmpty else {
-            throw TicketSigningError.signFailed("empty static frame")
+            throw DosipasCodecError.invalidInput(field: "staticBytes")
         }
-        let (day, secondOfDay) = utcDayAndSecond(of: date)
-        let level2DataToSign = try callBridge { staticPtr, staticLen, outBuf, outLen in
-            signerInfo.appIdCString.withCString { appIdPtr in
-                uic_bridge_build_level2_to_sign(
-                    staticPtr, staticLen, appIdPtr, day, secondOfDay, outBuf, outLen)
+        guard !appId.isEmpty else {
+            throw DosipasCodecError.invalidInput(field: "appId")
+        }
+        let (day, secondOfDay) = Self.utcDayAndSecond(of: date)
+        let level2 = try Self.invoke { outPtr, outLen in
+            staticBytes.withUnsafeBytes { staticRaw in
+                appId.withCString { appIdPtr in
+                    let basePtr = staticRaw.bindMemory(to: UInt8.self).baseAddress
+                    return uic_bridge_build_level2_to_sign(
+                        basePtr, staticBytes.count,
+                        appIdPtr,
+                        Int(day), Int(secondOfDay),
+                        outPtr, outLen)
+                }
             }
-        } onBytes: { staticBytes }
-
+        }
         return UicL2FrameBuilder(
+            level2DataToSign: level2,
             staticBytes: staticBytes,
-            signerInfo: signerInfo,
-            day: Int32(day),
-            secondOfDay: Int32(secondOfDay),
-            level2DataToSign: level2DataToSign
+            appId: appId,
+            day: day,
+            secondOfDay: secondOfDay
         )
     }
 
-    /// Embeds the device signature into the L2 slot and returns the final
-    /// wire bytes.
-    func finalize(signature: Data) throws -> Data {
+    /// Embeds the externally-produced signature into the L2 slot and returns
+    /// the final wire-format frame bytes.
+    public func finalize(signature: Data) throws -> Data {
         guard !signature.isEmpty else {
-            throw TicketSigningError.signFailed("empty signature")
+            throw DosipasCodecError.invalidInput(field: "signature")
         }
-        return try callBridge { staticPtr, staticLen, outBuf, outLen in
-            signerInfo.appIdCString.withCString { appIdPtr in
+        return try Self.invoke { outPtr, outLen in
+            staticBytes.withUnsafeBytes { staticRaw in
                 signature.withUnsafeBytes { sigRaw in
-                    let sigPtr = sigRaw.bindMemory(to: UInt8.self).baseAddress
-                    return uic_bridge_assemble_final_frame(
-                        staticPtr, staticLen,
-                        appIdPtr,
-                        Int(day), Int(secondOfDay),
-                        sigPtr, signature.count,
-                        outBuf, outLen)
+                    appId.withCString { appIdPtr in
+                        let staticPtr = staticRaw.bindMemory(to: UInt8.self).baseAddress
+                        let sigPtr = sigRaw.bindMemory(to: UInt8.self).baseAddress
+                        return uic_bridge_assemble_final_frame(
+                            staticPtr, staticBytes.count,
+                            appIdPtr,
+                            Int(day), Int(secondOfDay),
+                            sigPtr, signature.count,
+                            outPtr, outLen)
+                    }
                 }
             }
-        } onBytes: { staticBytes }
-    }
-}
-
-// MARK: - Helpers
-
-private extension SignerMetadata {
-    /// FDC1 `appId` placeholder used by the current wrapper. v1.0.0 exposes
-    /// this as a parameter on `prepare(...)` so consumers supply their own
-    /// 4-character IA5 value.
-    var appIdCString: String { "DOSI" }
-}
-
-private func utcDayAndSecond(of date: Date) -> (Int, Int) {
-    var cal = Calendar(identifier: .gregorian)
-    cal.timeZone = TimeZone(identifier: "UTC")!
-    // `DateComponents.dayOfYear` is iOS 18+; `ordinality(of:.day, in:.year)`
-    // is the iOS 8+ equivalent and matches Kotlin `Calendar.DAY_OF_YEAR`
-    // (1..366) byte-for-byte.
-    let day = cal.ordinality(of: .day, in: .year, for: date) ?? 1
-    let components = cal.dateComponents([.hour, .minute, .second], from: date)
-    let secondOfDay =
-        ((components.hour ?? 0) * 3600) +
-        ((components.minute ?? 0) * 60) +
-        (components.second ?? 0)
-    return (day, secondOfDay)
-}
-
-/// Wraps the C bridge's `outBytes`/`outLen` calling convention into a Swift
-/// `Data` + maps non-OK statuses to `TicketSigningError`.
-private func callBridge(
-    _ invoke: (UnsafePointer<UInt8>?, Int, UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, UnsafeMutablePointer<Int>) -> uic_bridge_status,
-    onBytes: () -> Data
-) throws -> Data {
-    let staticBytes = onBytes()
-    var outPtr: UnsafeMutablePointer<UInt8>? = nil
-    var outLen: Int = 0
-
-    let status = staticBytes.withUnsafeBytes { raw -> uic_bridge_status in
-        let basePtr = raw.bindMemory(to: UInt8.self).baseAddress
-        return invoke(basePtr, staticBytes.count, &outPtr, &outLen)
+        }
     }
 
-    guard status == UIC_BRIDGE_OK else {
-        throw TicketSigningError.signFailed("uic_bridge status=\(status.rawValue)")
+    // MARK: - Internals
+
+    private init(
+        level2DataToSign: Data,
+        staticBytes: Data,
+        appId: String,
+        day: Int,
+        secondOfDay: Int
+    ) {
+        self.level2DataToSign = level2DataToSign
+        self.staticBytes = staticBytes
+        self.appId = appId
+        self.day = day
+        self.secondOfDay = secondOfDay
     }
-    guard let outPtr = outPtr else {
-        throw TicketSigningError.signFailed("uic_bridge returned OK with null pointer")
+
+    /// Wraps the C bridge's `(uint8_t **outBytes, size_t *outLen)` calling
+    /// convention into a Swift `Data`, mapping non-OK status to ``DosipasCodecError``.
+    private static func invoke(
+        _ body: (UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>,
+                 UnsafeMutablePointer<Int>) -> uic_bridge_status
+    ) throws -> Data {
+        var outPtr: UnsafeMutablePointer<UInt8>? = nil
+        var outLen: Int = 0
+        let status = body(&outPtr, &outLen)
+        guard status == UIC_BRIDGE_OK else {
+            throw Self.mapStatus(status)
+        }
+        guard let outPtr else {
+            throw DosipasCodecError.nullOutput
+        }
+        let bytes = Data(bytes: outPtr, count: outLen)
+        free(outPtr)
+        return bytes
     }
-    let result = Data(bytes: outPtr, count: outLen)
-    free(outPtr)
-    return result
+
+    private static func mapStatus(_ status: uic_bridge_status) -> DosipasCodecError {
+        switch status {
+        case UIC_BRIDGE_ERR_DECODE:        return .decodeFailed
+        case UIC_BRIDGE_ERR_ENCODE:        return .encodeFailed
+        case UIC_BRIDGE_ERR_ALLOC:         return .allocFailed
+        case UIC_BRIDGE_ERR_BAD_ARGUMENT:  return .badArgument
+        default:                           return .unknown(code: Int32(bitPattern: status.rawValue))
+        }
+    }
+
+    /// UTC day-of-year (1..366) + second-of-day (0..86399). Matches Kotlin's
+    /// `Calendar.DAY_OF_YEAR` byte-for-byte; deterministic across platforms.
+    private static func utcDayAndSecond(of date: Date) -> (Int, Int) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let day = cal.ordinality(of: .day, in: .year, for: date) ?? 1
+        let components = cal.dateComponents([.hour, .minute, .second], from: date)
+        let secondOfDay =
+            ((components.hour ?? 0) * 3600) +
+            ((components.minute ?? 0) * 60) +
+            (components.second ?? 0)
+        return (day, secondOfDay)
+    }
 }

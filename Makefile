@@ -36,7 +36,12 @@ LDFLAGS  :=
 GEN_SOURCES    := $(filter-out $(GENDIR)/converter-sample.c,$(wildcard $(GENDIR)/*.c))
 BRIDGE_SOURCES := $(wildcard $(BRIDGEDIR)/*.c)
 
-.PHONY: all regen test-host fixture conformance bridge-conformance test-ios clean
+.PHONY: all regen test-host fixture conformance bridge-conformance test-ios sync-spm-header clean
+
+# Keep the SPM public-header copy in lockstep with the canonical bridge header.
+# Run after editing bridge/uic-bridge.h; CI guard diffs the two files.
+sync-spm-header:
+	@cp $(BRIDGEDIR)/uic-bridge.h $(BRIDGEDIR)/include/uic-bridge.h
 
 # iOS cross-compile (.o only) — proves the codec builds in the iOS toolchain.
 # Skipped silently if xcrun / Xcode is not available (e.g. CI on Linux).

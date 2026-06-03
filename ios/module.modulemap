@@ -1,0 +1,4 @@
+module CDosipasBridge {
+    header "../bridge/uic-bridge.h"
+    export *
+}
