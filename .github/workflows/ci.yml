@@ -179,10 +179,14 @@ jobs:
 
       - name: No legacy namespaces leaked
         run: |
-          # `:!plans/` etc. excluded; in CI the plans/ + docs/ + .claude/ dirs
-          # are gitignored anyway, so this guards the published tree only.
+          # Guards the published tree against legacy monorepo identifiers.
+          # `plans/` + `docs/` + `.claude/` are gitignored so they never reach CI.
+          # `VENDORED.md` is excluded because it carries upstream provenance text.
+          # This workflow file itself is excluded because the very pattern below
+          # appears in it (self-match would always fail the job).
           if git grep -in 'sk\.asseco\|Java_sk_asseco\|ace-ml36' \
-              -- ':!plans/' ':!docs/' ':!VENDORED.md'; then
+              -- ':!plans/' ':!docs/' ':!VENDORED.md' \
+                 ':!.github/workflows/ci.yml'; then
             echo "Legacy namespace or monorepo reference found in shipped tree"
             exit 1
           fi
