@@ -18,12 +18,25 @@ class UicL2FrameBuilder private constructor(
     /** Embeds the device signature into the L2 slot; returns wire bytes. */
     fun finalize(signature: ByteArray): ByteArray {
         require(signature.isNotEmpty()) { "empty signature" }
+        ensureNativeLoaded()
         return nativeAssembleFinalFrame(staticBytes, appId, day, secondOfDay, signature)
     }
 
     companion object {
-        init {
-            System.loadLibrary("uicasn1")
+        /**
+         * Lazy holder for `libuicasn1.so`. The library only loads on first
+         * call to `ensureNativeLoaded()`; class-loading + reflection-only
+         * use (e.g. JVM unit tests under `:android:testReleaseUnitTest`)
+         * does NOT trigger `UnsatisfiedLinkError`.
+         */
+        private object NativeLoader {
+            init { System.loadLibrary("uicasn1") }
+        }
+
+        /** Force-init the native loader before any JNI call. */
+        internal fun ensureNativeLoaded() {
+            // Referencing the object's class triggers its `init`.
+            @Suppress("UNUSED_VARIABLE") val touch = NativeLoader
         }
 
         /**
@@ -45,6 +58,7 @@ class UicL2FrameBuilder private constructor(
         ): UicL2FrameBuilder {
             require(staticBytes.isNotEmpty()) { "empty static frame" }
             require(appId.isNotEmpty()) { "empty appId" }
+            ensureNativeLoaded()
             val (day, secondOfDay) = utcDayAndSecond(date)
             val l2ToSign = nativeBuildLevel2ToSign(
                 staticBytes, appId, day, secondOfDay,

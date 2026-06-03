@@ -60,6 +60,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // JVM-only unit tests for the Kotlin wrapper. End-to-end (incl. JNI
+    // exec) is covered by the host C tests + the iOS Swift test; these
+    // tests verify API shape, input validation, and JNI symbol-name
+    // contract without loading the native library.
+    testOptions {
+        unitTests.isIncludeAndroidResources = false
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
 
 mavenPublishing {

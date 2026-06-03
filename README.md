@@ -102,6 +102,21 @@ The Maven conformance harness resolves `org.uic:barcode:1.4.20` from
 asn1c regeneration is a developer concern, not a CI step. See
 `CONTRIBUTING.md` → "Regenerating asn1c output".
 
+## Testing
+
+| Surface | Command | Notes |
+|---|---|---|
+| Host C + Java reference | `make ci` | Runs `test-host` + `bridge-conformance` + `conformance` in sequence. CI runs this on every PR. |
+| Android JVM unit | `./gradlew :android:testReleaseUnitTest` | Reflection-based API + JNI symbol-name checks. Does NOT load `libuicasn1.so`. |
+| Android AAR build | `./gradlew :android:assembleRelease` | Cross-compiles native lib for arm64-v8a, armeabi-v7a, x86, x86_64. |
+| iOS / SwiftPM | `swift test` | SPM test target. Verifies the Swift wrapper produces bytes byte-equal to the Java reference golden. |
+| iOS / CocoaPods | `pod lib lint --allow-warnings --skip-import-validation --quick` | Pod spec validation. |
+| Regenerate fixtures | `make regen-fixtures` | **Explicit opt-in.** NOT part of `make ci`. Run only after a schema or upstream-library change; inspect new `conformance/golden/*.bin` before committing. |
+
+Wire-format conformance gate: every CI run reproduces `89` bytes for the
+canonical dynamic-frame fixture and `56` bytes for the static-frame
+fixture, byte-equal to `org.uic:barcode:1.4.20`.
+
 ## Versioning & SemVer commitment
 
 - v1.0.0 is the first published release. SemVer applies from this version.
