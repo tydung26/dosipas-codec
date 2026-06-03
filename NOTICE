@@ -1,0 +1,82 @@
+dosipas-codec
+Copyright 2026 tydung26 and dosipas-codec contributors
+
+This product includes software developed by the dosipas-codec authors and
+the upstream projects acknowledged below. See `LICENSE` for the Apache-2.0
+license that covers original dosipas-codec sources.
+
+================================================================================
+1. UIC barcode schema derivation (Apache-2.0)
+================================================================================
+
+The ASN.1 schema in `schema/UicDynamicFrame.asn` is hand-derived from the
+annotated Java classes in the UIC barcode project:
+
+  Project: org.uic:barcode
+  Version: 1.4.20
+  Commit:  78b79818050e56ce66a8e0b8e6afe3240cda15be
+  Source:  https://github.com/UnionInternationalCheminsdeFer/UIC-barcode
+  License: Apache License 2.0 (see upstream `licence.txt`)
+  Retrieved: 2026-06-02
+
+The schema reflects the wire-format interface (V2 DynamicFrame /
+Level2DataType / Level1DataType / DataType / SequenceOfDataType) of the
+upstream library. Field order, type, OPTIONAL flags, and INTEGER constraints
+are derived from the upstream `@FieldOrder`, `@Asn1Optional`,
+`@RestrictedString`, and `@IntRange` annotations.
+
+Schema is derived from interface shapes in org.uic:barcode:1.4.20
+(Apache-2.0); not byte-copied from UIC standards documents.
+
+See `VENDORED.md` for the file-by-file derivation table.
+
+================================================================================
+2. asn1c-generated codec sources (BSD-2-Clause, applied out of caution)
+================================================================================
+
+The C sources under `generated/` are produced by the asn1c compiler:
+
+  Project: asn1c
+  Version: 0.9.28
+  Source:  https://github.com/vlm/asn1c
+  License: BSD-2-Clause (asn1c project itself)
+
+The asn1c project does not publish an explicit license statement covering
+the generated output. dosipas-codec treats the generated C code as
+BSD-2-Clause-licensed out of caution.
+
+BSD 2-Clause License (applied to `generated/`):
+
+  Copyright (c) 2003-2017 Lev Walkin <vlm@lionet.info> and contributors.
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice,
+     this list of conditions and the following disclaimer.
+
+  2. Redistributions in binary form must reproduce the above copyright
+     notice, this list of conditions and the following disclaimer in the
+     documentation and/or other materials provided with the distribution.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+  TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+  PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+  CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+  EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+  PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+  PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+  OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+  NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+================================================================================
+3. dosipas-codec adaptations (Apache-2.0)
+================================================================================
+
+The bridge (`bridge/`), JNI shim (`android/src/main/cpp/`), Swift/Kotlin
+wrappers (`ios/`, `android/src/main/kotlin/`), build tooling, test fixtures
+(`host-tests/`, `conformance/`), and packaging are original work
+© 2026 tydung26 and dosipas-codec contributors, licensed under Apache-2.0.

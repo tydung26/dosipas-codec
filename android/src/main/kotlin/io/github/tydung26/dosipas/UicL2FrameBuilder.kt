@@ -1,0 +1,77 @@
+package io.github.tydung26.dosipas
+
+import java.util.Calendar
+import java.util.Date
+import java.util.TimeZone
+
+/**
+ * UIC IRS 90918-9 conformant DOSIPAS Level-2 frame builder for Android.
+ * Bit-equal to the Swift companion via the shared C bridge in `bridge/`.
+ */
+class UicL2FrameBuilder private constructor(
+    val level2DataToSign: ByteArray,
+    private val staticBytes: ByteArray,
+    private val appId: String,
+    private val day: Long,
+    private val secondOfDay: Long,
+) {
+    /** Embeds the device signature into the L2 slot; returns wire bytes. */
+    fun finalize(signature: ByteArray): ByteArray {
+        require(signature.isNotEmpty()) { "empty signature" }
+        return nativeAssembleFinalFrame(staticBytes, appId, day, secondOfDay, signature)
+    }
+
+    companion object {
+        init {
+            System.loadLibrary("uicasn1")
+        }
+
+        /** FDC1 `appId` placeholder used by the current wrapper. v1.0.0 exposes
+         *  this as a constructor parameter so consumers supply their own value. */
+        private const val FDC1_APP_ID = "DOSI"
+
+        fun prepare(
+            staticBytes: ByteArray,
+            signerInfo: SignerMetadata,
+            date: Date = Date(),
+        ): UicL2FrameBuilder {
+            require(staticBytes.isNotEmpty()) { "empty static frame" }
+            val (day, secondOfDay) = utcDayAndSecond(date)
+            val l2ToSign = nativeBuildLevel2ToSign(
+                staticBytes, FDC1_APP_ID, day, secondOfDay,
+            )
+            return UicL2FrameBuilder(
+                level2DataToSign = l2ToSign,
+                staticBytes = staticBytes,
+                appId = FDC1_APP_ID,
+                day = day,
+                secondOfDay = secondOfDay,
+            )
+        }
+
+        private fun utcDayAndSecond(date: Date): Pair<Long, Long> {
+            val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+            cal.time = date
+            val day = cal.get(Calendar.DAY_OF_YEAR).toLong()
+            val sec = (cal.get(Calendar.HOUR_OF_DAY) * 3600 +
+                cal.get(Calendar.MINUTE) * 60 +
+                cal.get(Calendar.SECOND)).toLong()
+            return day to sec
+        }
+
+        @JvmStatic external fun nativeBuildLevel2ToSign(
+            staticBytes: ByteArray,
+            appId: String,
+            day: Long,
+            secondOfDay: Long,
+        ): ByteArray
+
+        @JvmStatic external fun nativeAssembleFinalFrame(
+            staticBytes: ByteArray,
+            appId: String,
+            day: Long,
+            secondOfDay: Long,
+            signature: ByteArray,
+        ): ByteArray
+    }
+}

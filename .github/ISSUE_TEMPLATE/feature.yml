@@ -1,0 +1,45 @@
+name: Feature request
+description: Propose an additional codec capability. Please open an issue before sending a large PR.
+title: "[feature] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        dosipas-codec has a deliberately narrow scope (see README "What it
+        is not"). Features outside that scope are usually deferred to
+        consumer applications. That's fine to discuss here — please
+        explain the use case before writing code.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: User scenario, not the implementation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: API sketch is welcome but not required.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This is about the UPER codec / wire format, not consumer-app concerns (signing, networking, key delivery).
+          required: true
+        - label: I have read the README "What it is not" section.
+          required: true

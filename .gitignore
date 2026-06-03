@@ -1,3 +1,61 @@
+# Local working metadata (project plans, editor config) — not shipped in OSS
 .claude/
 plans/
+
+# Build outputs
+build/
+out/
+target/
+*.o
+*.so
+*.dylib
+*.a
+*.aar
+*.framework
+*.xcframework
+*.dSYM
+
+# Native test binaries (Phase 5 wires these)
+host-tests/build/
+
+# iOS
+DerivedData/
+Pods/
+Pods.lock
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+.swiftpm/
+
+# Android / Gradle
+.gradle/
+local.properties
+captures/
+*.iml
+.cxx/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Maven / Java
+hs_err_pid*.log
+*.class
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+
+# OS noise
 .DS_Store
+Thumbs.db
+
+# Logs
+*.log

@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a runtime crash, build failure, or non-wire-format defect.
+title: "[bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug.
+
+        **For wire-format mismatches** (encoder output differs from
+        `org.uic:barcode:1.4.20`), please use the dedicated
+        `wire-format-mismatch` template instead.
+
+        **For security vulnerabilities**, do NOT open a public issue —
+        see [SECURITY.md](../blob/main/SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: dosipas-codec version
+      description: e.g. `1.0.0` (Maven), `1.0.0` (Pod), commit SHA, or tag.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Android (Gradle / AAR)
+        - iOS (CocoaPods)
+        - iOS (Swift Package Manager)
+        - Host / desktop (running `make test-host`)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: toolchain
+    attributes:
+      label: Toolchain / OS
+      description: |
+        e.g. Xcode 16.0 / iOS 17.5 sim, AGP 8.13.0 / NDK 26.1.10909125
+        targeting `arm64-v8a`, or macOS 14.5 + clang for host tests.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior (incl. error output / stack trace)
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Logs, screenshots, links to related issues.

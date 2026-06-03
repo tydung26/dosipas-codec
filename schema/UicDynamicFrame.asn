@@ -1,0 +1,138 @@
+-- ##########################################################################
+-- # UIC DOSIPAS L2 dynamic-frame schema
+-- #
+-- # Hand-written ASN.1 module mirroring the V2 wire format defined by the
+-- # annotated Java classes in `org.uic:barcode:1.4.20`:
+-- #
+-- #   src/main/java/org/uic/barcode/dynamicFrame/v2/
+-- #     DynamicFrame.java
+-- #     Level2DataType.java
+-- #     Level1DataType.java
+-- #     DataType.java
+-- #     SequenceOfDataType.java
+-- #
+-- # The upstream lib has no consumable `.asn` file: the schema is encoded as
+-- # @Sequence / @FieldOrder / @IntRange / @RestrictedString / @Asn1Optional
+-- # annotations walked at runtime by `org.uic.barcode.asn1.uper.UperEncoder`.
+-- # This module is the manually-derived equivalent. Conformance is enforced
+-- # by CI byte-compare against the Java lib (see Phase 07).
+-- #
+-- # Encoding: UPER (PER UNALIGNED). Tags do not appear in UPER wire bytes,
+-- # so AUTOMATIC TAGS is a presentational choice only.
+-- #
+-- # See VENDORED.md for upstream provenance (commit, tag, files, date).
+-- ##########################################################################
+
+UicDynamicFrame DEFINITIONS AUTOMATIC TAGS ::= BEGIN
+
+    -- Mirrors v2/DynamicFrame.java
+    DynamicFrame ::= SEQUENCE {
+        format            IA5String,
+        level2SignedData  Level2DataType,
+        level2Signature   OCTET STRING OPTIONAL
+    }
+
+    -- Mirrors v2/Level2DataType.java
+    Level2DataType ::= SEQUENCE {
+        level1Data       Level1DataType,
+        level1Signature  OCTET STRING  OPTIONAL,
+        level2Data       DataType      OPTIONAL
+    }
+
+    -- Mirrors v2/Level1DataType.java
+    Level1DataType ::= SEQUENCE {
+        securityProviderNum  INTEGER (1..32000)     OPTIONAL,
+        securityProviderIA5  IA5String              OPTIONAL,
+        keyId                INTEGER (0..99999)     OPTIONAL,
+        data                 SequenceOfDataType,
+        level1KeyAlg         OBJECT IDENTIFIER      OPTIONAL,
+        level2KeyAlg         OBJECT IDENTIFIER      OPTIONAL,
+        level1SigningAlg     OBJECT IDENTIFIER      OPTIONAL,
+        level2SigningAlg     OBJECT IDENTIFIER      OPTIONAL,
+        level2publicKey      OCTET STRING           OPTIONAL,
+        endOfValidityYear    INTEGER (2016..2269)   OPTIONAL,
+        endOfValidityDay     INTEGER (1..366)       OPTIONAL,
+        endOfValidityTime    INTEGER (0..1439)      OPTIONAL,
+        validityDuration     INTEGER (1..3600)      OPTIONAL
+    }
+
+    -- Mirrors v2/DataType.java
+    DataType ::= SEQUENCE {
+        format  IA5String,
+        data    OCTET STRING
+    }
+
+    -- Mirrors v2/SequenceOfDataType.java (Asn1SequenceOf<DataType>)
+    SequenceOfDataType ::= SEQUENCE OF DataType
+
+    -- #####################################################################
+    -- # FDC1 — inner L2 payload mobile populates (timestamp + app id).
+    -- # Mirrors dynamicContent/fdc1/*.java from org.uic:barcode:1.4.20.
+    -- # Wire bytes get embedded as level2SignedData.level2Data.data with
+    -- # level2SignedData.level2Data.format = "FDC1".
+    -- #####################################################################
+
+    -- Mirrors fdc1/TimeStamp.java.
+    TimeStamp ::= SEQUENCE {
+        day          INTEGER (1..366),
+        secondOfDay  INTEGER (0..86399)
+    }
+
+    -- Mirrors fdc1/GeoUnitType.java + GeoCoordinateSystemType.java +
+    -- HemisphereLongitudeType.java + HemisphereLatitudeType.java.
+    GeoUnitType ::= ENUMERATED {
+        microDegree      (0),
+        tenthmilliDegree (1),
+        milliDegree      (2),
+        centiDegree      (3),
+        deciDegree       (4)
+    }
+
+    GeoCoordinateSystemType ::= ENUMERATED {
+        wgs84 (0),
+        grs80 (1)
+    }
+
+    HemisphereLongitudeType ::= ENUMERATED {
+        east (0),
+        west (1)
+    }
+
+    HemisphereLatitudeType ::= ENUMERATED {
+        north (0),
+        south (1)
+    }
+
+    -- Mirrors fdc1/GeoCoordinateType.java. Mobile never populates this
+    -- in the current scope but the type must exist for SEQUENCE field
+    -- ordering in UicDynamicContentDataFDC1.
+    GeoCoordinateType ::= SEQUENCE {
+        geoUnit             GeoUnitType             DEFAULT milliDegree,
+        coordinateSystem    GeoCoordinateSystemType DEFAULT wgs84,
+        hemisphereLongitude HemisphereLongitudeType DEFAULT east,
+        hemisphereLatitude  HemisphereLatitudeType  DEFAULT north,
+        longitude           INTEGER,
+        latitude            INTEGER,
+        accuracy            GeoUnitType             OPTIONAL
+    }
+
+    -- Mirrors fdc1/ExtensionData.java + SequenceOfExtension.java.
+    ExtensionData ::= SEQUENCE {
+        extensionId   IA5String,
+        extensionData OCTET STRING
+    }
+
+    SequenceOfExtension ::= SEQUENCE OF ExtensionData
+
+    -- Mirrors fdc1/UicDynamicContentDataFDC1.java (@HasExtensionMarker).
+    -- All fields are OPTIONAL; mobile currently sets appId + timeStamp.
+    UicDynamicContentDataFDC1 ::= SEQUENCE {
+        appId                              IA5String              OPTIONAL,
+        timeStamp                          TimeStamp              OPTIONAL,
+        geoCoordinate                      GeoCoordinateType      OPTIONAL,
+        dynamicContentResponseToChallenge  SequenceOfExtension    OPTIONAL,
+        dynamicContentExtension            ExtensionData          OPTIONAL,
+        ...
+    }
+
+END

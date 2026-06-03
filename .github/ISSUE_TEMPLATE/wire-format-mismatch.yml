@@ -1,0 +1,110 @@
+name: Wire-format mismatch
+description: Encoder output differs from org.uic:barcode reference, or decoder accepts/rejects bytes incorrectly. HIGHEST PRIORITY bug class.
+title: "[wire-format] "
+labels: ["wire-format", "needs-triage", "P1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        # ⚠️ Do not paste production traffic
+
+        Pasted bytes can inadvertently reveal operational deployment
+        details (issuer codes, RICS, FDC1 app-ids, real-world fixture
+        timestamps). **Use the provided sample fixtures**
+        (`conformance/golden/*.bin`) or **synthetic data** that does not
+        correspond to a real-world deployment.
+
+        If the bug only reproduces with production-shaped input, redact
+        every value except those required to demonstrate the mismatch.
+
+        ---
+
+        Wire-format mismatches are the **highest-priority** bug class for
+        this codec. Thanks for taking the time to file a careful report.
+
+  - type: input
+    id: version
+    attributes:
+      label: dosipas-codec version / commit SHA
+      placeholder: "1.0.0 or 0123abc..."
+    validations:
+      required: true
+
+  - type: input
+    id: asn1c-version
+    attributes:
+      label: asn1c version that produced `generated/`
+      description: From `VENDORED.md` — typically `0.9.28`. Override only if you regenerated locally.
+      placeholder: "0.9.28"
+    validations:
+      required: true
+
+  - type: input
+    id: schema-commit
+    attributes:
+      label: Schema commit SHA
+      description: Commit hash of `schema/UicDynamicFrame.asn` you are running against.
+    validations:
+      required: true
+
+  - type: textarea
+    id: fixture-input
+    attributes:
+      label: Input fixture (synthetic or `conformance/golden/*` reference)
+      description: |
+        Describe the inputs to `build_level2_to_sign` / `assemble_final_frame`.
+        DO NOT paste production traffic.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-bytes
+    attributes:
+      label: Expected wire bytes (hex)
+      description: |
+        From `org.uic:barcode:1.4.20` reference encoder for the same logical input.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed-bytes
+    attributes:
+      label: Observed wire bytes (hex)
+      description: From dosipas-codec for the same logical input.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: hex-diff
+    attributes:
+      label: Byte-level diff
+      description: |
+        `diff <(xxd expected.bin) <(xxd observed.bin)` or equivalent.
+        First diverging offset is enough to start triage.
+      render: text
+    validations:
+      required: true
+
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Direction
+      options:
+        - Encoder (C output ≠ Java reference output)
+        - Decoder (C accepts bytes Java rejects, or vice versa)
+        - Both
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmations
+      options:
+        - label: I have NOT pasted production traffic. The bytes above are synthetic or from `conformance/golden/*.bin`.
+          required: true
+        - label: I have run `make conformance` locally and the failure reproduces.
+          required: true
