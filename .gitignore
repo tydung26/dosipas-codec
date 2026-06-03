@@ -4,6 +4,7 @@ plans/
 
 # Build outputs
 build/
+.build/
 out/
 target/
 *.o
