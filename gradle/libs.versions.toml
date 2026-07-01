@@ -1,5 +1,5 @@
 [versions]
-agp = "8.13.0"
+agp = "9.2.1"
 kotlin = "2.0.21"
 # NDK pinned exact. Plan called for 26.1.10909125; 27.1.12297006 is the
 # version available on the maintainer host at v1.0.0 bootstrap. AGP 8.13
