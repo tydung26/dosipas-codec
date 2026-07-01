@@ -12,7 +12,7 @@ ndk = "27.1.12297006"
 # Plan referenced 0.28.3 but Plugin Portal publishes only 0.28.0 in this
 # minor; 0.28.0 preserves the "pin exact" intent.
 vanniktech = "0.28.0"
-dokka = "1.9.20"
+dokka = "2.2.0"
 
 [plugins]
 android-library    = { id = "com.android.library", version.ref = "agp" }
